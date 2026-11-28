@@ -71,17 +71,25 @@ Stores ER visits, operational metrics, and visit outcomes.
 | Column | Data Type | Hint | Example |
 |---|---|---|---|
 | `visit_key` | SERIAL | Auto-generated surrogate primary key for each visit record. | 1001 |
+| `visit_id` | VARCHAR(50) | Unique business key from the source system used for deduplication and UPSERT operations. | ED-2025-000001 |
 | `patient_key` | INT | Foreign key referencing `dim_patient`. | 1 |
 | `arrival_time_key` | INT | Foreign key referencing `dim_time` for patient arrival. | 105 |
-| `discharge_time_key` | INT | Foreign key referencing `dim_time` for ER departure. | 106 |
 | `diagnosis_key` | INT | Foreign key referencing `dim_diagnosis`. | 15 |
 | `department_key` | INT | Foreign key referencing `dim_department`. | 1 |
-| `triage_level` | INT | Patient acuity or urgency level. | 2 |
+| `triage_level` | INT | Patient acuity or urgency level, ranging from 1 to 5. | 2 |
 | `wait_time_minutes` | INT | Time spent waiting before treatment begins, in minutes. | 30 |
 | `treatment_duration_minutes` | INT | Duration of treatment, in minutes. | 60 |
 | `total_los_minutes` | INT | Total length of stay from arrival to ER departure, in minutes. | 120 |
 | `disposition` | VARCHAR(50) | Final outcome of the ER visit. | Discharged |
-| `satisfaction_score` | DECIMAL(3,1) | Patient satisfaction rating. | 4.5 |
+| `satisfaction_score` | DECIMAL(3,1) | Patient satisfaction rating, ranging from 1 to 5. | 4.5 |
+
+**Constraints:**
+- `visit_key`: PRIMARY KEY.
+- `visit_id`: UNIQUE NOT NULL.
+
+**Loading Strategy:** UPSERT using `visit_id` to insert new visits
+or update existing visits, preventing duplicate records across
+batch and streaming pipelines.
 
 > All example values are illustrative. Metric definitions, triage levels, satisfaction scales, and weekend rules should follow the project's agreed business rules.
 
