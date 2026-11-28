@@ -6,6 +6,7 @@
 -- Create a separate database for Airflow metadata
 SELECT 'CREATE DATABASE airflow' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'airflow')\gexec
 
+
 -- ===== DIMENSION TABLES =====
 
 CREATE TABLE IF NOT EXISTS dim_patient (
@@ -50,9 +51,9 @@ CREATE TABLE IF NOT EXISTS dim_department (
 
 CREATE TABLE IF NOT EXISTS fact_er_visit (
     visit_key                  SERIAL PRIMARY KEY,
+    visit_id                   VARCHAR(50) UNIQUE NOT NULL,
     patient_key                INT REFERENCES dim_patient(patient_key),
     arrival_time_key           INT REFERENCES dim_time(time_key),
-    discharge_time_key         INT REFERENCES dim_time(time_key),
     diagnosis_key              INT REFERENCES dim_diagnosis(diagnosis_key),
     department_key             INT REFERENCES dim_department(department_key),
     triage_level               INT CHECK (triage_level BETWEEN 1 AND 5),

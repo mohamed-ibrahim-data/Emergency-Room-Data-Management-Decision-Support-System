@@ -9,6 +9,7 @@ datasources:
     secureJsonData:
       password: er_password
     jsonData:
+      database: er_data_warehouse
       sslmode: disable
       postgresVersion: 1600
     isDefault: true

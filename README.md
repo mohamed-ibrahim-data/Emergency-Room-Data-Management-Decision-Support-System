@@ -89,7 +89,7 @@ Stores ER visits, operational metrics, and visit outcomes.
 
 ```text
 ./
-├── docker-compose.yml            # Orchestrates all 9 services
+├── docker-compose.yml            # Orchestrates all 10 services
 ├── Dockerfile.spark              # Spark 3.5.3 + Kafka JARs + PostgreSQL JDBC + /opt/venv
 ├── Dockerfile.airflow            # Airflow 2.10.4 + OpenJDK 17 + Spark/Kafka/Postgres providers
 ├── requirements.spark.txt        # Packages inside Spark's /opt/venv

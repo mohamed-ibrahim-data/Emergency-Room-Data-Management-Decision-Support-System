@@ -5,14 +5,9 @@ spark = SparkSession.builder.appName("extract_to_bronze").master("spark://spark-
 path = "/opt/data/bronze/"
                     
 raw_data = {
-    "patients":"1_patients.csv",
-    "ed_visits_and_operations":"2_ed_visits_and_operations.csv",
-    "vital_signs":"3_vital_signs.csv",
-    "laboratory_results":"4_laboratory_results.csv",
-    "diagnosis_notes_meds":"5_diagnosis_notes_meds.csv",
-    "patient_outcomes":"6_patient_outcomes.csv",
-    "er_master_training_dataset":"er_master_training_dataset.csv",
-    "er_sample_data":"er_sample_data.csv"
+    "patients":"patients.csv",
+    "diagnosis":"diagnosis.csv",
+    "departments":"departments.csv"
             }
 
 for name, file in raw_data.items():
