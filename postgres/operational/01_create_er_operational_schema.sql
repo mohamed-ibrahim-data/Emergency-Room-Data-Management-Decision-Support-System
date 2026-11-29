@@ -18,8 +18,8 @@ CREATE TABLE IF NOT EXISTS patients (
     date_of_birth DATE         NOT NULL,
     sex           VARCHAR(10)  NOT NULL CHECK (sex IN ('M', 'F', 'Other')),
     blood_type    VARCHAR(5)   CHECK (blood_type IN ('A+','A-','B+','B-','AB+','AB-','O+','O-')),
-    insurance     VARCHAR(100),
-    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    insurance          VARCHAR(100),
+    created_at         TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 3. DIAGNOSES (ICD-10 catalog — 28 unique codes)
@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS er_visits (
     treatment_end         TIMESTAMP,
     discharge_time        TIMESTAMP,
     outcome_disposition   VARCHAR(100),
+    satisfaction_score    SMALLINT CHECK (satisfaction_score BETWEEN 1 AND 5),
 
     -- 3NF: computed columns derived from raw timestamps (no update anomalies)
     waiting_time_min INT GENERATED ALWAYS AS (

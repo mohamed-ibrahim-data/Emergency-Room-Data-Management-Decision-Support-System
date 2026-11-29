@@ -135,6 +135,8 @@ def load_er_visits(cur, patients_rows, beds_rows, diag_rows):
 
         icd = dr.get("primary_diagnosis_icd10", "").strip() if dr else None
         bed_id = br.get("bed_id", "").strip() if br else None
+        raw_score = pr.get("satisfaction_score", "").strip()
+        score = int(raw_score) if raw_score else None
 
         data.append((
             pr["visit_id"].strip(),
@@ -149,6 +151,7 @@ def load_er_visits(cur, patients_rows, beds_rows, diag_rows):
             parse_dt(pr.get("treatment_end", "")),
             parse_dt(pr.get("discharge_time", "")),
             none_if_empty(pr["outcome_disposition"]),
+            score,
         ))
 
     execute_batch(cur, """
@@ -156,9 +159,10 @@ def load_er_visits(cur, patients_rows, beds_rows, diag_rows):
             visit_id, patient_id, diagnosis_id, bed_id,
             attending_staff_id, triage_nurse_id,
             triage_acuity_esi, arrival_time, treatment_start,
-            treatment_end, discharge_time, outcome_disposition
+            treatment_end, discharge_time, outcome_disposition,
+            satisfaction_score
         )
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
         ON CONFLICT (visit_id) DO NOTHING
     """, data, page_size=500)
 
