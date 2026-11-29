@@ -43,5 +43,6 @@ echo   Airflow Web UI         : http://localhost:8088 (auto-login admin)
 echo   Grafana Dashboards     : http://localhost:3000 (admin / admin)
 echo   JupyterLab (PySpark)   : http://localhost:8888 (Spark UI: :4041)
 echo   Kafka-UI (Kafbat)      : http://localhost:8090
+echo   DBeaver (CloudBeaver)  : http://localhost:8978
 echo ======================================================================
 pause
