@@ -46,6 +46,7 @@ Stores medical diagnosis codes, names, and categories.
 | Column | Data Type | Hint | Example |
 |---|---|---|---|
 | `diagnosis_key` | SERIAL | Auto-generated surrogate primary key. | 15 |
+| `diagnosis_id` | INT | Unique identifier from the operational database used for lookup, deduplication, and UPSERT operations. | 105 |
 | `diagnosis_code` | VARCHAR(20) | Unique diagnosis code, such as an ICD-10 code. | J45 |
 | `diagnosis_name` | VARCHAR(255) | Name of the medical diagnosis. | Asthma |
 | `category` | VARCHAR(100) | Medical classification of the diagnosis. | Respiratory Diseases |
@@ -97,7 +98,7 @@ batch and streaming pipelines.
 
 ```text
 ./
-├── docker-compose.yml            # Orchestrates all 10 services
+├── docker-compose.yml            # Orchestrates all 11 services
 ├── Dockerfile.spark              # Spark 3.5.3 + Kafka JARs + PostgreSQL JDBC + /opt/venv
 ├── Dockerfile.airflow            # Airflow 2.10.4 + OpenJDK 17 + Spark/Kafka/Postgres providers
 ├── requirements.spark.txt        # Packages inside Spark's /opt/venv
