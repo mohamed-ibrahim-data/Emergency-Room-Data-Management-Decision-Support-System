@@ -1,5 +1,5 @@
 """
-extract_operational_db_to_bronze.py
+bronze.py
 =====================================
 Extracts all tables from er_operational_db via Spark JDBC
 into Parquet files at /opt/data/bronze/er_operational_db/<table>/
@@ -11,7 +11,7 @@ Run from spark-master:
   docker exec spark-master /opt/spark/bin/spark-submit \
     --master spark://spark-master:7077 \
     --jars /opt/spark/jars/postgresql-42.7.15.jar \
-    /opt/spark-jobs/extract_operational_db_to_bronze.py
+    /opt/spark-jobs/bronze.py
 """
 
 from pyspark.sql import SparkSession
@@ -31,7 +31,6 @@ TABLES = [
     "patients",
     "diagnoses",
     "beds",
-    "staff",
     "er_visits",
 ]
 
@@ -53,12 +52,13 @@ def main():
         try:
             print(f"\nExtracting table: {table} ...")
             df = spark.read.jdbc(url=JDBC_URL, table=table, properties=JDBC_PROPS)
-            count = df.count()
             out_path = f"{BRONZE_BASE}/{table}"
             df.write.format("parquet").mode("overwrite").save(out_path)
+            count = df.count()
             print(f"  ✅ {table}: {count} rows → {out_path}")
         except Exception as e:
             print(f"  ❌ {table} failed: {e}")
+            raise e
 
     spark.stop()
     print("\n✅ Bronze extraction from er_operational_db complete!")

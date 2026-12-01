@@ -6,7 +6,11 @@
 -- Create a separate database for Airflow metadata
 SELECT 'CREATE DATABASE airflow' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'airflow')\gexec
 
-
+drop table if exists fact_er_visit cascade;
+drop table if exists dim_patient cascade;
+drop table if exists dim_time cascade;
+drop table if exists dim_diagnosis cascade;
+drop table if exists dim_department cascade;
 -- ===== DIMENSION TABLES =====
 
 CREATE TABLE IF NOT EXISTS dim_patient (
@@ -36,6 +40,7 @@ CREATE TABLE IF NOT EXISTS dim_time (
 
 CREATE TABLE IF NOT EXISTS dim_diagnosis (
     diagnosis_key  SERIAL PRIMARY KEY,
+    diagnosis_id   INT UNIQUE NOT NULL,
     diagnosis_code VARCHAR(20) UNIQUE,
     diagnosis_name VARCHAR(255),
     category       VARCHAR(100)
@@ -43,7 +48,8 @@ CREATE TABLE IF NOT EXISTS dim_diagnosis (
 
 CREATE TABLE IF NOT EXISTS dim_department (
     department_key  SERIAL PRIMARY KEY,
-    department_name VARCHAR(100) UNIQUE,
+    department_id  INT UNIQUE NOT NULL,
+    department_name VARCHAR(100),
     department_type VARCHAR(50)
 );
 
@@ -57,10 +63,10 @@ CREATE TABLE IF NOT EXISTS fact_er_visit (
     diagnosis_key              INT REFERENCES dim_diagnosis(diagnosis_key),
     department_key             INT REFERENCES dim_department(department_key),
     triage_level               INT CHECK (triage_level BETWEEN 1 AND 5),
-    wait_time_minutes          INT CHECK (wait_time_minutes >= 0),
-    treatment_duration_minutes INT CHECK (treatment_duration_minutes >= 0),
-    total_los_minutes          INT CHECK (total_los_minutes >= 0),
-    disposition                VARCHAR(50),
+    waiting_time_min           INT CHECK (waiting_time_min >= 0),
+    treatment_duration_min     INT CHECK (treatment_duration_min >= 0),
+    length_of_stay_min         INT CHECK (length_of_stay_min >= 0),
+    outcome_disposition        VARCHAR(50),
     satisfaction_score         DECIMAL(3,1) CHECK (satisfaction_score BETWEEN 1 AND 5)
 );
 
