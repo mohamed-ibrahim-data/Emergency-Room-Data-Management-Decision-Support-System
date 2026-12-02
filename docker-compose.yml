@@ -96,6 +96,7 @@ services:
       dockerfile: Dockerfile.spark
     image: local/spark-venv:4.3.0
     container_name: spark-worker
+    user: "0:0"
     depends_on:
       spark-master:
         condition: service_healthy
@@ -129,6 +130,7 @@ services:
       dockerfile: Dockerfile.spark
     image: local/spark-venv:4.3.0
     container_name: spark-worker-2
+    user: "0:0"
     depends_on:
       spark-master:
         condition: service_healthy
@@ -214,6 +216,7 @@ services:
       dockerfile: Dockerfile.airflow
     image: local/airflow-venv:3.4.0
     container_name: airflow
+    user: "0:0"
     depends_on:
       kafka:
         condition: service_healthy
@@ -246,6 +249,7 @@ services:
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
+        umask 000 &&
         airflow db migrate &&
         airflow scheduler &
         airflow dag-processor &

@@ -28,4 +28,13 @@ RUN pip install --no-cache-dir --timeout 120 --retries 5 \
     -r /tmp/requirements.airflow.txt \
     && rm -f /tmp/requirements.airflow.txt
 
+# 3. Download PostgreSQL JDBC driver for SparkSubmitOperator jobs
+USER root
+RUN mkdir -p /opt/spark/jars \
+    && curl -fsSL "https://jdbc.postgresql.org/download/postgresql-42.7.15.jar" \
+          -o /opt/spark/jars/postgresql-42.7.15.jar \
+    && chown -R airflow:0 /opt/spark/jars \
+    && chmod -R a+rX /opt/spark/jars
+USER airflow
+
 WORKDIR /opt/airflow

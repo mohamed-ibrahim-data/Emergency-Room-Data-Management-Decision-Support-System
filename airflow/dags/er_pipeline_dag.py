@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 
 # Choose ONE schedule by uncommenting it and commenting out the others:
-SCHEDULE = "@daily"                 # Every day at 00:00 UTC
+SCHEDULE = "0 2 * * *"              # Every day at 02:00 AM 
 # SCHEDULE = "@hourly"              # Every hour at minute 0
 # SCHEDULE = "*/15 * * * *"         # Every 15 minutes
 # SCHEDULE = "*/30 * * * *"         # Every 30 minutes
@@ -116,7 +116,7 @@ with DAG(
     description="Orchestrates Bronze -> Silver -> Gold Spark ETL jobs",
     doc_md=DAG_DOCS,
     default_args=default_args,
-    start_date=datetime(2026, 1, 1),
+    start_date=datetime(2026, 12, 1),
     schedule=SCHEDULE,
     catchup=False,
     max_active_runs=1,                           # Prevent overlapping pipeline runs
@@ -141,6 +141,7 @@ with DAG(
         application="/opt/spark-jobs/bronze.py",
         conn_id="spark_default",
         name="airflow_bronze_extract",
+        jars="/opt/spark/jars/postgresql-42.7.15.jar",
         # Optional Spark tuning (uncomment to override defaults):
         # driver_memory="512m",
         # executor_memory="512m",
@@ -167,6 +168,7 @@ with DAG(
         application="/opt/spark-jobs/gold.py",
         conn_id="spark_default",
         name="airflow_gold_load",
+        jars="/opt/spark/jars/postgresql-42.7.15.jar",
         # Optional Spark tuning:
         # driver_memory="512m",
         # executor_memory="1g",
