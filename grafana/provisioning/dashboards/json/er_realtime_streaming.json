@@ -48,11 +48,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT COUNT(*) AS total_streaming_visits\nFROM fact_er_visit\nWHERE source_system = 'streaming';",
+          "rawSql": "SELECT COUNT(*) AS total_visits\nFROM fact_er_visit;",
           "refId": "A"
         }
       ],
-      "title": "Live Streaming Visits",
+      "title": "Total ER Visits",
       "type": "stat"
     },
     {
@@ -65,7 +65,7 @@
             "steps": [
               { "color": "green", "value": null },
               { "color": "orange", "value": 1 },
-              { "color": "red", "value": 5 }
+              { "color": "red", "value": 100 }
             ]
           }
         },
@@ -87,11 +87,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT COUNT(*) AS critical_alerts\nFROM vw_er_live_alerts;",
+          "rawSql": "SELECT COUNT(*) AS critical_cases\nFROM fact_er_visit\nWHERE triage_level = 1;",
           "refId": "A"
         }
       ],
-      "title": "Critical Alerts (ESI 1 / Vitals)",
+      "title": "Critical Cases (ESI 1)",
       "type": "stat"
     },
     {
@@ -103,8 +103,8 @@
             "mode": "absolute",
             "steps": [
               { "color": "green", "value": null },
-              { "color": "yellow", "value": 20 },
-              { "color": "red", "value": 35 }
+              { "color": "yellow", "value": 25 },
+              { "color": "red", "value": 45 }
             ]
           },
           "unit": "m"
@@ -127,11 +127,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT ROUND(COALESCE(AVG(wait_time_minutes), 0)::numeric, 1) AS avg_wait_min\nFROM fact_er_visit\nWHERE source_system = 'streaming';",
+          "rawSql": "SELECT ROUND(COALESCE(AVG(waiting_time_min), 0)::numeric, 1) AS avg_wait_min\nFROM fact_er_visit;",
           "refId": "A"
         }
       ],
-      "title": "Avg Wait Time (Live)",
+      "title": "Avg Wait Time",
       "type": "stat"
     },
     {
@@ -143,11 +143,11 @@
             "mode": "absolute",
             "steps": [
               { "color": "red", "value": null },
-              { "color": "yellow", "value": 90 },
-              { "color": "green", "value": 95 }
+              { "color": "yellow", "value": 3 },
+              { "color": "green", "value": 4 }
             ]
           },
-          "unit": "percent"
+          "unit": "none"
         },
         "overrides": []
       },
@@ -167,11 +167,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT ROUND(COALESCE(AVG(spo2), 0)::numeric, 1) AS avg_spo2\nFROM fact_er_vitals;",
+          "rawSql": "SELECT ROUND(COALESCE(AVG(satisfaction_score), 0)::numeric, 2) AS avg_satisfaction\nFROM fact_er_visit;",
           "refId": "A"
         }
       ],
-      "title": "Avg SpO2 (%)",
+      "title": "Avg Satisfaction Score (1-5)",
       "type": "stat"
     },
     {
@@ -182,9 +182,8 @@
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "yellow", "value": 100 },
-              { "color": "red", "value": 120 }
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 1000 }
             ]
           },
           "unit": "none"
@@ -207,11 +206,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT ROUND(COALESCE(AVG(heart_rate), 0)::numeric, 1) AS avg_hr_bpm\nFROM fact_er_vitals;",
+          "rawSql": "SELECT COUNT(*) AS admissions\nFROM fact_er_visit\nWHERE outcome_disposition IN ('Hospital Admission', 'ICU Admission');",
           "refId": "A"
         }
       ],
-      "title": "Avg Heart Rate (bpm)",
+      "title": "Hospital & ICU Admissions",
       "type": "stat"
     },
     {
@@ -248,11 +247,11 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT\n  date_trunc('minute', COALESCE(vitals_recorded_at, arrival_datetime)) AS time,\n  COUNT(*) AS total_visits,\n  COUNT(*) FILTER (WHERE is_critical_vitals = TRUE OR triage_level = 1) AS critical_cases\nFROM vw_er_visits_analytics\nWHERE source_system = 'streaming'\nGROUP BY 1\nORDER BY 1;",
+          "rawSql": "SELECT\n  date_trunc('hour', t.full_datetime) AS time,\n  COUNT(*) AS total_visits,\n  COUNT(*) FILTER (WHERE f.triage_level = 1) AS critical_cases\nFROM fact_er_visit f\nJOIN dim_time t ON f.arrival_time_key = t.time_key\nGROUP BY 1\nORDER BY 1;",
           "refId": "A"
         }
       ],
-      "title": "Streaming Arrivals & Critical Cases Over Time",
+      "title": "Hourly Arrivals & Critical Cases Over Time",
       "type": "timeseries"
     },
     {
@@ -277,11 +276,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n  'ESI ' || triage_level::text AS triage_level,\n  COUNT(*) AS visits\nFROM fact_er_visit\nWHERE source_system = 'streaming'\nGROUP BY triage_level\nORDER BY triage_level;",
+          "rawSql": "SELECT\n  'ESI ' || triage_level::text AS triage_level,\n  COUNT(*) AS visits\nFROM fact_er_visit\nGROUP BY triage_level\nORDER BY triage_level;",
           "refId": "A"
         }
       ],
-      "title": "Live Triage Distribution (ESI 1-5)",
+      "title": "Triage Distribution (ESI 1-5)",
       "type": "barchart"
     },
     {
@@ -306,11 +305,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n  COALESCE(department_name, 'Unknown') AS department,\n  COUNT(*) AS visits\nFROM vw_er_visits_analytics\nWHERE source_system = 'streaming'\nGROUP BY 1\nORDER BY 2 DESC;",
+          "rawSql": "SELECT\n  COALESCE(d.department_name, 'Waiting Room / Unassigned') AS department,\n  COUNT(*) AS visits\nFROM fact_er_visit f\nLEFT JOIN dim_department d ON f.department_key = d.department_key\nGROUP BY 1\nORDER BY 2 DESC;",
           "refId": "A"
         }
       ],
-      "title": "Streaming Load by Department",
+      "title": "ER Load by Department",
       "type": "barchart"
     },
     {
@@ -319,42 +318,7 @@
         "defaults": {
           "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false }
         },
-        "overrides": [
-          {
-            "matcher": { "id": "byName", "options": "spo2" },
-            "properties": [
-              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    { "color": "red", "value": null },
-                    { "color": "orange", "value": 90 },
-                    { "color": "green", "value": 95 }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": { "id": "byName", "options": "heart_rate" },
-            "properties": [
-              { "id": "custom.cellOptions", "value": { "mode": "basic", "type": "color-background" } },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    { "color": "green", "value": null },
-                    { "color": "orange", "value": 100 },
-                    { "color": "red", "value": 120 }
-                  ]
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
       "id": 9,
@@ -369,11 +333,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n  event_time,\n  visit_id,\n  patient_name,\n  age_years,\n  triage_level,\n  department_name,\n  diagnosis_name,\n  heart_rate,\n  spo2,\n  systolic_bp,\n  temperature_c,\n  wait_time_minutes,\n  disposition\nFROM vw_er_live_alerts\nLIMIT 25;",
+          "rawSql": "SELECT\n  t.full_datetime AS event_time,\n  f.visit_id,\n  p.first_name || ' ' || p.last_name AS patient_name,\n  p.gender,\n  f.triage_level,\n  COALESCE(dep.department_name, 'Waiting Room') AS department_name,\n  diag.diagnosis_name,\n  f.waiting_time_min,\n  f.length_of_stay_min,\n  f.outcome_disposition,\n  f.satisfaction_score\nFROM fact_er_visit f\nJOIN dim_time t ON f.arrival_time_key = t.time_key\nLEFT JOIN dim_patient p ON f.patient_key = p.patient_key\nLEFT JOIN dim_department dep ON f.department_key = dep.department_key\nLEFT JOIN dim_diagnosis diag ON f.diagnosis_key = diag.diagnosis_key\nWHERE f.triage_level = 1\nORDER BY t.full_datetime DESC\nLIMIT 25;",
           "refId": "A"
         }
       ],
-      "title": "Critical Vitals & ESI-1 Live Alert Feed",
+      "title": "Critical ESI-1 Cases Feed",
       "type": "table"
     },
     {
@@ -393,22 +357,22 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\n  COALESCE(vitals_recorded_at, arrival_datetime) AS recorded_at,\n  visit_id,\n  patient_id,\n  first_name || ' ' || last_name AS patient_name,\n  gender,\n  triage_level,\n  department_name,\n  diagnosis_name,\n  heart_rate,\n  resp_rate,\n  spo2,\n  systolic_bp,\n  temperature_c,\n  glucose_mgdl,\n  wait_time_minutes,\n  total_los_minutes,\n  disposition\nFROM vw_er_visits_analytics\nWHERE source_system = 'streaming'\nORDER BY COALESCE(vitals_recorded_at, arrival_datetime) DESC\nLIMIT 30;",
+          "rawSql": "SELECT\n  t.full_datetime AS arrival_time,\n  f.visit_id,\n  p.patient_id,\n  p.first_name || ' ' || p.last_name AS patient_name,\n  p.gender,\n  f.triage_level,\n  COALESCE(dep.department_name, 'Waiting Room') AS department_name,\n  diag.diagnosis_name,\n  f.waiting_time_min,\n  f.treatment_duration_min,\n  f.length_of_stay_min,\n  f.outcome_disposition,\n  f.satisfaction_score\nFROM fact_er_visit f\nJOIN dim_time t ON f.arrival_time_key = t.time_key\nLEFT JOIN dim_patient p ON f.patient_key = p.patient_key\nLEFT JOIN dim_department dep ON f.department_key = dep.department_key\nLEFT JOIN dim_diagnosis diag ON f.diagnosis_key = diag.diagnosis_key\nORDER BY t.full_datetime DESC\nLIMIT 30;",
           "refId": "A"
         }
       ],
-      "title": "Latest Live Streaming ER Visits",
+      "title": "Latest ER Visits",
       "type": "table"
     }
   ],
   "refresh": "5s",
   "schemaVersion": 39,
-  "tags": ["er", "streaming", "kafka", "realtime"],
+  "tags": ["er", "operations", "realtime"],
   "templating": { "list": [] },
-  "time": { "from": "now-6h", "to": "now" },
+  "time": { "from": "2025-01-01T00:00:00Z", "to": "2025-03-31T23:59:59Z" },
   "timepicker": {},
   "timezone": "",
   "title": "ER Live Operations & Streaming Monitor",
   "uid": "er-live-streaming",
-  "version": 1
+  "version": 2
 }

@@ -194,10 +194,18 @@ def upsert_dim_patient(cur, row) -> int:
 
 
 def get_or_create_dim_time(cur, arrival_dt: datetime) -> int:
-    """Looks up or inserts arrival timestamp in dim_time safely under concurrency."""
+    """Looks up or inserts arrival timestamp in dim_time without requiring a UNIQUE constraint."""
+    cur.execute(
+        "SELECT time_key FROM dim_time WHERE full_datetime = %s LIMIT 1",
+        (arrival_dt,),
+    )
+    existing = cur.fetchone()
+    if existing:
+        return existing[0]
+
     quarter = (arrival_dt.month - 1) // 3 + 1
     day_of_week = arrival_dt.strftime("%A")
-    is_weekend = day_of_week in ("Friday", "Saturday")
+    is_weekend = day_of_week in ("Saturday", "Sunday")
 
     cur.execute(
         """
@@ -205,7 +213,7 @@ def get_or_create_dim_time(cur, arrival_dt: datetime) -> int:
             full_datetime, date, year, quarter, month, day, hour, day_of_week, is_weekend
         )
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-        ON CONFLICT (full_datetime) DO NOTHING
+        RETURNING time_key
         """,
         (
             arrival_dt,
@@ -219,10 +227,6 @@ def get_or_create_dim_time(cur, arrival_dt: datetime) -> int:
             is_weekend,
         ),
     )
-    cur.execute(
-        "SELECT time_key FROM dim_time WHERE full_datetime = %s LIMIT 1",
-        (arrival_dt,),
-    )
     return cur.fetchone()[0]
 
 
@@ -230,15 +234,30 @@ def upsert_dim_diagnosis(cur, complaint: str | None) -> int:
     """Upserts diagnosis into dim_diagnosis and returns diagnosis_key."""
     code, name, category = resolve_diagnosis(complaint)
     cur.execute(
+        "SELECT diagnosis_key FROM dim_diagnosis WHERE diagnosis_code = %s LIMIT 1",
+        (code,),
+    )
+    existing = cur.fetchone()
+    if existing:
+        cur.execute(
+            """
+            UPDATE dim_diagnosis
+            SET diagnosis_name = %s, category = %s
+            WHERE diagnosis_key = %s
+            """,
+            (name, category, existing[0]),
+        )
+        return existing[0]
+
+    cur.execute("SELECT COALESCE(MAX(diagnosis_id), 0) + 1 FROM dim_diagnosis")
+    next_id = cur.fetchone()[0]
+    cur.execute(
         """
-        INSERT INTO dim_diagnosis (diagnosis_code, diagnosis_name, category)
-        VALUES (%s, %s, %s)
-        ON CONFLICT (diagnosis_code) DO UPDATE SET
-            diagnosis_name = EXCLUDED.diagnosis_name,
-            category       = EXCLUDED.category
+        INSERT INTO dim_diagnosis (diagnosis_id, diagnosis_code, diagnosis_name, category)
+        VALUES (%s, %s, %s, %s)
         RETURNING diagnosis_key
         """,
-        (code, name, category),
+        (next_id, code, name, category),
     )
     return cur.fetchone()[0]
 
@@ -247,14 +266,22 @@ def upsert_dim_department(cur, triage_int: int | None, complaint: str | None, ag
     """Upserts department into dim_department and returns department_key."""
     dept_name, dept_type = resolve_department(triage_int, complaint, age)
     cur.execute(
+        "SELECT department_key FROM dim_department WHERE department_name = %s LIMIT 1",
+        (dept_name,),
+    )
+    existing = cur.fetchone()
+    if existing:
+        return existing[0]
+
+    cur.execute("SELECT COALESCE(MAX(department_id), 0) + 1 FROM dim_department")
+    next_id = cur.fetchone()[0]
+    cur.execute(
         """
-        INSERT INTO dim_department (department_name, department_type)
-        VALUES (%s, %s)
-        ON CONFLICT (department_name) DO UPDATE SET
-            department_type = EXCLUDED.department_type
+        INSERT INTO dim_department (department_id, department_name, department_type)
+        VALUES (%s, %s, %s)
         RETURNING department_key
         """,
-        (dept_name, dept_type),
+        (next_id, dept_name, dept_type),
     )
     return cur.fetchone()[0]
 
@@ -273,21 +300,20 @@ def upsert_fact_visit(cur, row, keys: tuple[int, int, int, int], triage_int: int
         """
         INSERT INTO fact_er_visit (
             visit_id, patient_key, arrival_time_key, diagnosis_key, department_key,
-            triage_level, wait_time_minutes, treatment_duration_minutes, total_los_minutes,
-            disposition, satisfaction_score, source_system
+            triage_level, waiting_time_min, treatment_duration_min, length_of_stay_min,
+            outcome_disposition, satisfaction_score
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'streaming')
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (visit_id) DO UPDATE SET
-            patient_key                = EXCLUDED.patient_key,
-            arrival_time_key           = EXCLUDED.arrival_time_key,
-            diagnosis_key              = EXCLUDED.diagnosis_key,
-            department_key             = EXCLUDED.department_key,
-            triage_level               = EXCLUDED.triage_level,
-            wait_time_minutes          = EXCLUDED.wait_time_minutes,
-            treatment_duration_minutes = EXCLUDED.treatment_duration_minutes,
-            total_los_minutes          = EXCLUDED.total_los_minutes,
-            disposition                = EXCLUDED.disposition,
-            source_system              = 'streaming'
+            patient_key            = EXCLUDED.patient_key,
+            arrival_time_key       = EXCLUDED.arrival_time_key,
+            diagnosis_key          = EXCLUDED.diagnosis_key,
+            department_key         = EXCLUDED.department_key,
+            triage_level           = EXCLUDED.triage_level,
+            waiting_time_min       = EXCLUDED.waiting_time_min,
+            treatment_duration_min = EXCLUDED.treatment_duration_min,
+            length_of_stay_min     = EXCLUDED.length_of_stay_min,
+            outcome_disposition    = EXCLUDED.outcome_disposition
         """,
         (
             visit_id,
@@ -362,6 +388,8 @@ def write_batch_to_dw(batch_df, batch_id: int) -> None:
         try:
             with conn:
                 with conn.cursor() as cur:
+                    cur.execute("SELECT to_regclass('public.fact_er_vitals') IS NOT NULL")
+                    has_vitals_table = cur.fetchone()[0]
                     for row in rows:
                         if not row["patient_id"]:
                             continue
@@ -381,9 +409,10 @@ def write_batch_to_dw(batch_df, batch_id: int) -> None:
                             (patient_key, time_key, diagnosis_key, department_key),
                             triage_int,
                         )
-                        upsert_fact_vitals(cur, row, visit_id, patient_key, recorded_at)
+                        if has_vitals_table:
+                            upsert_fact_vitals(cur, row, visit_id, patient_key, recorded_at)
                         saved += 1
-            print(f"[Batch {batch_id}] Saved/updated {saved} ER visits + vitals in {PG_DB} ✅")
+            print(f"[Batch {batch_id}] Saved/updated {saved} ER visits in {PG_DB} ✅")
         finally:
             conn.close()
     finally:
