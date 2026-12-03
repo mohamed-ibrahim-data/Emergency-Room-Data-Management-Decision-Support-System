@@ -1,0 +1,411 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 0, "y": 0 },
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS total_visits\nFROM fact_er_visit\nWHERE source_system IN ($source);",
+          "refId": "A"
+        }
+      ],
+      "title": "Total ER Visits",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 25 },
+              { "color": "red", "value": 45 }
+            ]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 5, "y": 0 },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(COALESCE(AVG(wait_time_minutes), 0)::numeric, 1) AS avg_wait_min\nFROM fact_er_visit\nWHERE source_system IN ($source);",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Wait Time",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 120 },
+              { "color": "red", "value": 240 }
+            ]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 10, "y": 0 },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(COALESCE(AVG(treatment_duration_minutes), 0)::numeric, 1) AS avg_treatment_min\nFROM fact_er_visit\nWHERE source_system IN ($source);",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Treatment Duration",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 180 },
+              { "color": "red", "value": 300 }
+            ]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 5, "x": 15, "y": 0 },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(COALESCE(AVG(total_los_minutes), 0)::numeric, 1) AS avg_los_min\nFROM fact_er_visit\nWHERE source_system IN ($source);",
+          "refId": "A"
+        }
+      ],
+      "title": "Avg Total Length of Stay",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 25 },
+              { "color": "red", "value": 40 }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(\n  100.0 * COUNT(*) FILTER (WHERE disposition IN ('Hospital Admission', 'ICU Admission'))\n  / NULLIF(COUNT(*), 0), 1\n) AS admission_rate_pct\nFROM fact_er_visit\nWHERE source_system IN ($source);",
+          "refId": "A"
+        }
+      ],
+      "title": "Admission Rate (%)",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 15, "lineWidth": 2 }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 14, "x": 0, "y": 4 },
+      "id": 6,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  arrival_date::timestamp AS time,\n  COUNT(*) FILTER (WHERE source_system = 'batch') AS batch_visits,\n  COUNT(*) FILTER (WHERE source_system = 'streaming') AS streaming_visits\nFROM vw_er_visits_analytics\nWHERE source_system IN ($source)\n  AND arrival_date IS NOT NULL\nGROUP BY 1\nORDER BY 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Daily ER Visit Volume (Batch + Streaming)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "palette-classic" } },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 10, "x": 14, "y": 4 },
+      "id": 7,
+      "options": {
+        "displayLabels": ["name", "percent"],
+        "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "values": ["value", "percent"] },
+        "pieType": "donut",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  COALESCE(disposition, 'Unknown') AS disposition,\n  COUNT(*) AS visits\nFROM fact_er_visit\nWHERE source_system IN ($source)\nGROUP BY 1\nORDER BY 2 DESC;",
+          "refId": "A"
+        }
+      ],
+      "title": "Visit Outcomes / Disposition",
+      "type": "piechart"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 80, "lineWidth": 1 }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "id": 8,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "orientation": "horizontal",
+        "showValue": "always"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  COALESCE(diagnosis_name, 'Unknown') AS diagnosis,\n  COUNT(*) AS visits\nFROM vw_er_visits_analytics\nWHERE source_system IN ($source)\nGROUP BY 1\nORDER BY 2 DESC\nLIMIT 10;",
+          "refId": "A"
+        }
+      ],
+      "title": "Top 10 ER Diagnoses",
+      "type": "barchart"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 80, "lineWidth": 1 }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "id": 9,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "orientation": "vertical",
+        "showValue": "auto"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  LPAD(arrival_hour::text, 2, '0') || ':00' AS hour_of_day,\n  COUNT(*) AS visits\nFROM vw_er_visits_analytics\nWHERE source_system IN ($source)\n  AND arrival_hour IS NOT NULL\nGROUP BY arrival_hour\nORDER BY arrival_hour;",
+          "refId": "A"
+        }
+      ],
+      "title": "Arrivals by Hour of Day (Peak Hours)",
+      "type": "barchart"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "fillOpacity": 80, "lineWidth": 1 }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 10, "x": 0, "y": 20 },
+      "id": 10,
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "orientation": "vertical",
+        "showValue": "always"
+      },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  'ESI ' || triage_level::text AS triage_level,\n  COUNT(*) AS visits,\n  ROUND(AVG(wait_time_minutes)::numeric, 1) AS avg_wait_min\nFROM fact_er_visit\nWHERE source_system IN ($source)\nGROUP BY triage_level\nORDER BY triage_level;",
+          "refId": "A"
+        }
+      ],
+      "title": "Triage Level Volume & Avg Wait (min)",
+      "type": "barchart"
+    },
+    {
+      "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 14, "x": 10, "y": 20 },
+      "id": 11,
+      "options": { "cellHeight": "sm", "showHeader": true },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "er-dw-postgres" },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  COALESCE(department_name, 'Unknown') AS department_name,\n  COALESCE(department_type, 'Unknown') AS department_type,\n  COUNT(*) AS total_visits,\n  ROUND(AVG(wait_time_minutes)::numeric, 1) AS avg_wait_min,\n  ROUND(AVG(treatment_duration_minutes)::numeric, 1) AS avg_treat_min,\n  ROUND(AVG(total_los_minutes)::numeric, 1) AS avg_los_min\nFROM vw_er_visits_analytics\nWHERE source_system IN ($source)\nGROUP BY 1, 2\nORDER BY 3 DESC;",
+          "refId": "A"
+        }
+      ],
+      "title": "Department Performance & Length of Stay",
+      "type": "table"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["er", "data-warehouse", "executive"],
+  "templating": {
+    "list": [
+      {
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+        "hide": 0,
+        "includeAll": true,
+        "label": "Data Source",
+        "multi": true,
+        "name": "source",
+        "options": [
+          { "selected": true, "text": "All", "value": "$__all" },
+          { "selected": false, "text": "batch", "value": "batch" },
+          { "selected": false, "text": "streaming", "value": "streaming" }
+        ],
+        "query": "batch,streaming",
+        "type": "custom"
+      }
+    ]
+  },
+  "time": { "from": "now-2y", "to": "now" },
+  "timepicker": {},
+  "timezone": "",
+  "title": "ER Data Warehouse — Executive Analytics",
+  "uid": "er-executive-dw",
+  "version": 1
+}

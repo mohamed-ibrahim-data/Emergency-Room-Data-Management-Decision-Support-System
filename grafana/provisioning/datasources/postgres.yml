@@ -1,6 +1,12 @@
 apiVersion: 1
+
+deleteDatasources:
+  - name: ER Data Warehouse
+    orgId: 1
+
 datasources:
   - name: ER Data Warehouse
+    uid: er-dw-postgres
     type: postgres
     access: proxy
     url: postgres:5432

@@ -173,12 +173,20 @@ services:
         condition: service_healthy
       spark-master:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     ports:
       - "${SPARK_STREAMING_UI_PORT:-4040}:4040"
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPARK_MASTER_URL: spark://spark-master:7077
+      SPARK_MASTER_URL: "${SPARK_STREAMING_MASTER:-local[2]}"
+      SPARK_STREAMING_DRIVER_MEMORY: "${SPARK_STREAMING_DRIVER_MEMORY:-512m}"
       STREAMING_JOB: "${STREAMING_JOB:-}"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "${POSTGRES_DB:-er_data_warehouse}"
+      POSTGRES_USER: "${POSTGRES_USER:-er_admin}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-er_password}"
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
@@ -186,7 +194,8 @@ services:
         if [ -n "$${STREAMING_JOB}" ] && [ -f "/opt/spark-streaming/$${STREAMING_JOB}" ]; then
           echo "[Spark Streaming] Starting streaming job: /opt/spark-streaming/$${STREAMING_JOB}"
           exec /opt/spark/bin/spark-submit \
-            --master spark://spark-master:7077 \
+            --master "$${SPARK_MASTER_URL:-local[2]}" \
+            --driver-memory "$${SPARK_STREAMING_DRIVER_MEMORY:-512m}" \
             --conf spark.ui.port=4040 \
             "/opt/spark-streaming/$${STREAMING_JOB}"
         else

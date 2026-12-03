@@ -109,9 +109,9 @@ append_new_rows(dim_patient_df, "dim_patient", ["patient_id"])
 dim_department_df = (
     departments_silver
     .select("department_id", "department_name", "department_type")
-    .dropDuplicates(["department_id"])
+    .dropDuplicates(["department_name"])
 )
-append_new_rows(dim_department_df, "dim_department", ["department_id"])
+append_new_rows(dim_department_df, "dim_department", ["department_name"])
 
 # dim_diagnosis
 diag_code_col = "diagnosis_code" if "diagnosis_code" in diagnoses_silver.columns else "icd10_code"
@@ -123,9 +123,9 @@ dim_diagnosis_df = (
         col("diagnosis_name"),
         col("category"),
     )
-    .dropDuplicates(["diagnosis_id"])
+    .dropDuplicates(["diagnosis_code"])
 )
-append_new_rows(dim_diagnosis_df, "dim_diagnosis", ["diagnosis_id"])
+append_new_rows(dim_diagnosis_df, "dim_diagnosis", ["diagnosis_code"])
 
 # dim_time (distinct arrival timestamps)
 dim_time_df = (
@@ -170,6 +170,11 @@ bed_to_dept = (
 
 # 4. Build & Load fact_er_visit
 print("\nLoading Fact Table → fact_er_visit")
+satisfaction_expr = (
+    col("v.satisfaction_score").cast("decimal(3,1)")
+    if "satisfaction_score" in er_visits_silver.columns
+    else lit(None).cast("decimal(3,1)")
+)
 fact_er_visit_df = (
     er_visits_silver.alias("v")
     .join(bed_to_dept.alias("bd"), on="bed_id", how="left")
@@ -183,11 +188,12 @@ fact_er_visit_df = (
         col("dd.diagnosis_key"),
         col("bd.department_key"),
         col("v.triage_acuity_esi").cast("int").alias("triage_level"),
-        col("v.waiting_time_min").cast("int"),
-        col("v.treatment_duration_min").cast("int"),
-        col("v.length_of_stay_min").cast("int"),
-        col("v.outcome_disposition"),
-        col("v.satisfaction_score").cast("decimal(3,1)"),
+        col("v.waiting_time_min").cast("int").alias("wait_time_minutes"),
+        col("v.treatment_duration_min").cast("int").alias("treatment_duration_minutes"),
+        col("v.length_of_stay_min").cast("int").alias("total_los_minutes"),
+        col("v.outcome_disposition").alias("disposition"),
+        satisfaction_expr.alias("satisfaction_score"),
+        lit("batch").alias("source_system"),
     )
     .dropDuplicates(["visit_id"])
 )
