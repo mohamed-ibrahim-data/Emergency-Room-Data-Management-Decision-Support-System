@@ -61,150 +61,72 @@ The Grafana snapshots show the dashboards at the time they were captured. Use Ex
 - **Data model.** See the [operational database schema](postgres/operational/01_create_er_operational_schema.sql), the [warehouse schema](postgres/init/01_create_star_schema.sql), and the expandable data dictionary below.
 - **Dashboard configuration.** See the panel definitions and SQL in the [Executive Analytics configuration](grafana/provisioning/dashboards/json/er_executive_dw.json) and the [ER Live Operations configuration](grafana/provisioning/dashboards/json/er_realtime_streaming.json).
 
+## 7. Folder structure
+
+Key folders and entry points for running the stack, processing ER data, and opening the dashboards.
+
+```text
+.
+├── airflow/
+│   ├── dags/
+│   │   └── er_pipeline_dag.py                    # Schedules the batch pipeline
+│   └── logs/                                    # Airflow task logs
+├── d.generator/
+│   └── faker_backup.py                          # Historical sample data generator
+├── data/
+│   ├── bronze/                                  # Raw Parquet extracts
+│   └── silver/                                  # Cleaned Parquet data
+├── dataset/                                     # Input CSVs
+│   ├── patients.csv                             # Patient and visit records
+│   ├── beds.csv                                 # Beds and ER zones
+│   ├── departments.csv                          # Department reference data
+│   └── diagnosis.csv                            # Diagnosis reference data
+├── grafana/
+│   └── provisioning/
+│       ├── dashboards/
+│       │   ├── dashboards.yml                   # Dashboard provisioning settings
+│       │   └── json/
+│       │       ├── er_executive_dw.json         # Executive Analytics dashboard
+│       │       └── er_realtime_streaming.json   # ER Live Operations dashboard
+│       └── datasources/
+│           └── postgres.yml                     # PostgreSQL data source
+├── local_python_libs/                           # Local Python environment and dependency checks
+├── notebooks/
+│   └── 00_test_spark_cluster.ipynb               # Spark cluster check
+├── postgres/
+│   ├── init/
+│   │   ├── 01_create_star_schema.sql            # Warehouse tables and views
+│   │   └── 02_migrate_streaming_vitals.sql      # Streaming vitals migration
+│   └── operational/
+│       └── 01_create_er_operational_schema.sql  # Operational database tables
+├── spark/
+│   ├── jobs/
+│   │   ├── load_dataset_to_operational_db.py    # Loads the sample CSVs
+│   │   ├── bronze.py                            # Extracts operational data
+│   │   ├── silver.py                            # Cleans and standardizes records
+│   │   └── gold.py                              # Loads visit facts and dimensions
+│   └── streaming/
+│       ├── er_kafka_producer.py                  # Publishes simulated visits
+│       └── er_streaming_to_dw.py                # Streaming warehouse loader
+├── .env                                         # Local service settings
+├── docker-compose.yml                           # Local service configuration
+├── Dockerfile.airflow                           # Airflow image
+├── Dockerfile.spark                             # Spark image
+├── requirements.airflow.txt                     # Airflow dependencies
+├── requirements.spark.txt                       # Spark dependencies
+├── requirements.txt                             # Local Python dependencies
+├── SETUP_VENV.bat                               # Prepares the local Python environment
+├── START_TOOLS.bat                              # Starts the Docker services
+├── STOP_TOOLS.bat                               # Stops the Docker services
+└── README.md                                    # Project overview and reference
+```
+
 ## 6. Team and contributions
 
 | Team member | Role and contribution |
 | --- | --- |
-| [Mohamed Ibrahim](https://www.linkedin.com/in/mohamed-ibrahim226/) | Batch Data Engineer. Worked on the PySpark batch pipeline and warehouse loading. |
+| [Mohamed Ibrahim](https://www.linkedin.com/in/mohamed-ibrahim226/) | Batch Data Engineer. Worked on the PySpark batch pipeline and warehouse loading(Team leader). |
 | [Ahmed Badawy](https://www.linkedin.com/in/ahmed-badawy-45060431b/) | Data Orchestration Engineer. Worked on Airflow scheduling and orchestration for the batch pipeline. |
 | [Razan Yasser](https://www.linkedin.com/in/razan-yasser-92021a21b/) | Streaming Data Engineer. Worked on the simulated event workflow. |
 | [Fatma Tarek](https://www.linkedin.com/in/fatma-tarek1/) | BI & Visualization Developer. Worked on Grafana dashboards and visualizations. |
 
-<details>
-<summary>Warehouse data dictionary and repository structure</summary>
-
-### Warehouse data dictionary
-
-The warehouse uses a star schema with four dimensions, a visit fact table, and a linked vitals fact table. Each row in `fact_er_visit` represents one emergency room visit.
-
-#### Dimension tables
-
-##### 1. `dim_patient`
-
-Stores patient demographic and insurance information.
-
-| Column | Data Type | Hint | Example |
-|---|---|---|---|
-| `patient_key` | SERIAL | Auto-generated surrogate primary key. | 1 |
-| `patient_id` | VARCHAR(50) | Unique patient identifier from the source system. | PAT-1001 |
-| `first_name` | VARCHAR(100) | Patient's first name. | Ahmed |
-| `last_name` | VARCHAR(100) | Patient's last name. | Hassan |
-| `date_of_birth` | DATE | Patient's birth date. | 1998-05-15 |
-| `gender` | VARCHAR(20) | Recorded patient gender. | Male |
-| `blood_type` | VARCHAR(10) | Patient's blood group. | A+ |
-| `insurance` | VARCHAR(100) | Patient's insurance provider or coverage type. | Private Insurance |
-| `created_at` | TIMESTAMP | Record creation timestamp; defaults to the current timestamp. | 2026-11-28 10:30:00 |
-
-##### 2. `dim_time`
-
-Stores date and time attributes for temporal analysis of ER visits.
-
-| Column | Data Type | Hint | Example |
-|---|---|---|---|
-| `time_key` | SERIAL | Auto-generated surrogate primary key. | 105 |
-| `full_datetime` | TIMESTAMP | Complete date and time. | 2026-11-28 14:35:00 |
-| `date` | DATE | Calendar date without time. | 2026-11-28 |
-| `year` | INT | Calendar year. | 2026 |
-| `quarter` | INT | Quarter of the year (1–4). | 4 |
-| `month` | INT | Month of the year (1–12). | 11 |
-| `day` | INT | Day of the month. | 28 |
-| `hour` | INT | Hour of the day (0–23). | 14 |
-| `day_of_week` | VARCHAR(15) | Name of the weekday. | Saturday |
-| `is_weekend` | BOOLEAN | Indicates whether the date falls on a weekend, according to the project's calendar. | TRUE |
-
-##### 3. `dim_diagnosis`
-
-Stores medical diagnosis codes, names, and categories.
-
-| Column | Data Type | Hint | Example |
-|---|---|---|---|
-| `diagnosis_key` | SERIAL | Auto-generated surrogate primary key. | 15 |
-| `diagnosis_id` | INT | Unique identifier from the operational database used for lookup, deduplication, and UPSERT operations. | 105 |
-| `diagnosis_code` | VARCHAR(20) | Unique diagnosis code, such as an ICD-10 code. | J45 |
-| `diagnosis_name` | VARCHAR(255) | Name of the medical diagnosis. | Asthma |
-| `category` | VARCHAR(100) | Medical classification of the diagnosis. | Respiratory Diseases |
-
-##### 4. `dim_department`
-
-Stores information about medical departments associated with ER visits.
-
-| Column | Data Type | Hint | Example |
-|---|---|---|---|
-| `department_key` | SERIAL | Auto-generated surrogate primary key. | 1 |
-| `department_id` | INT | Unique operational department identifier. | 10 |
-| `department_name` | VARCHAR(100) | Unique department name. | Cardiology |
-| `department_type` | VARCHAR(50) | Department classification or service type. | Specialty |
-
-#### Fact tables
-
-##### 5. `fact_er_visit`
-
-Stores ER visits, operational metrics, and visit outcomes.
-
-**Grain:** One row per emergency room visit.
-
-| Column | Data Type | Hint | Example |
-|---|---|---|---|
-| `visit_key` | SERIAL | Auto-generated surrogate primary key for each visit record. | 1001 |
-| `visit_id` | VARCHAR(50) | Unique business key from the source system used for deduplication and UPSERT operations. | ED-2025-000001 |
-| `patient_key` | INT | Foreign key referencing `dim_patient`. | 1 |
-| `arrival_time_key` | INT | Foreign key referencing `dim_time` for patient arrival. | 105 |
-| `diagnosis_key` | INT | Foreign key referencing `dim_diagnosis`. | 15 |
-| `department_key` | INT | Foreign key referencing `dim_department`. | 1 |
-| `triage_level` | INT | Patient acuity or urgency level, ranging from 1 to 5. | 2 |
-| `wait_time_minutes` | INT | Time spent waiting before treatment begins, in minutes. | 30 |
-| `treatment_duration_minutes` | INT | Duration of treatment, in minutes. | 60 |
-| `total_los_minutes` | INT | Total length of stay from arrival to ER departure, in minutes. | 120 |
-| `disposition` | VARCHAR(50) | Final outcome of the ER visit. | Discharged |
-| `satisfaction_score` | DECIMAL(3,1) | Patient satisfaction rating, ranging from 1 to 5. | 4.5 |
-| `source_system` | VARCHAR(20) | Ingestion source. The schema defaults to `batch`. | batch |
-
-**Constraints:**
-- `visit_key`: PRIMARY KEY.
-- `visit_id`: UNIQUE NOT NULL.
-
-**Loading strategy.** The batch job appends visit IDs that are absent from the warehouse. The streaming job is designed to insert new visits and update existing visits by `visit_id`.
-
-##### 6. `fact_er_vitals`
-
-Stores a single set of recorded vital signs, door-to-triage time, and a generated critical-vitals flag. A unique `visit_id` links the record to `fact_er_visit`. See the [warehouse schema](postgres/init/01_create_star_schema.sql) for column definitions.
-
-> All example values are illustrative. Metric definitions, triage levels, satisfaction scales, and weekend rules should follow the project's agreed business rules.
-
-### Repository structure
-
-```text
-./
-├── docker-compose.yml            # Runs the local service stack
-├── Dockerfile.spark              # Spark runtime, Kafka connector, and PostgreSQL JDBC
-├── Dockerfile.airflow            # Airflow runtime and pipeline providers
-├── requirements.spark.txt        # Packages inside Spark's /opt/venv
-├── requirements.airflow.txt      # Packages inside Airflow
-├── requirements.txt              # Packages for local Windows .venv (IDE & CLI)
-├── .env                          # Ports, memory caps, credentials
-├── START_TOOLS.bat               # Builds & starts all services in Docker
-├── STOP_TOOLS.bat                # Stops all containers
-├── SETUP_VENV.bat                # Creates & activates local Windows .venv
-├── airflow/
-│   ├── dags/                     # Drop your Airflow DAGs here → /opt/airflow/dags
-│   ├── logs/                     # Airflow task logs
-│   └── plugins/                  # Airflow plugins
-├── spark/
-│   ├── jobs/                     # Drop batch PySpark scripts here → /opt/spark-jobs
-│   └── streaming/                # Drop Spark Streaming scripts here → /opt/spark-streaming
-├── data/
-│   ├── bronze/                   # Bronze Layer — Raw Parquet files
-│   └── silver/                   # Silver Layer — Cleaned Parquet files
-├── postgres/
-│   └── init/                     # SQL init scripts (run on first startup)
-│       └── 01_create_star_schema.sql
-├── grafana/
-│   └── provisioning/
-│       └── datasources/
-│           └── postgres.yml      # Auto-provisions PostgreSQL datasource
-├── d.generator/
-│   └── faker_backup.py           # Sample-data generator
-└── dataset/                      # Sample CSV datasets
-```
-
-</details>
