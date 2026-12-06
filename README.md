@@ -1,12 +1,68 @@
-# Emergency Room Data Warehouse
+# Emergency Room Data Management and Decision Support System
 
-## Data Dictionary
+## 1. Project overview
 
-The data warehouse follows a Star Schema consisting of four dimension tables and one fact table. Each record in the fact table represents one emergency room visit.
+This DEPI project gives emergency room managers, shift leads, and operations analysts a shared view of patient flow. It combines historical visit records and simulated new events in a PostgreSQL data warehouse. Grafana dashboards help teams review arrival patterns, waiting times, triage levels, and visit outcomes.
 
-## Dimension Tables
+## 2. Problem
 
-### 1. `dim_patient`
+Arrival times, triage assessments, treatment timestamps, diagnoses, and outcomes are stored across separate records. Without linking them by visit, ER teams have difficulty identifying peak arrival hours, comparing waiting times across triage levels or departments, and reviewing the highest-acuity cases as new visits arrive.
+
+## 3. Solution
+
+```mermaid
+flowchart LR
+    A[Historical CSVs] --> B[Operational PostgreSQL]
+    B --> C[Airflow and Spark batch ETL]
+    C --> G[PostgreSQL data warehouse]
+    D[Simulated visits and vital signs] --> E[Apache Kafka]
+    E --> F[Spark Structured Streaming]
+    F --> G
+    G --> H[Grafana dashboards]
+```
+
+- **Historical processing.** A [CSV loader](spark/jobs/load_dataset_to_operational_db.py) populates the operational database. [Airflow](airflow/dags/er_pipeline_dag.py) schedules Spark jobs that extract raw records to Bronze Parquet, clean and standardize them in Silver, and load the Gold warehouse tables.
+- **Simulated streaming.** A [Python producer](spark/streaming/er_kafka_producer.py) publishes simulated visits and vital signs to Kafka. The [streaming job](spark/streaming/er_streaming_to_dw.py) processes the events in micro-batches for warehouse ingestion.
+- **Decision support.** The [warehouse schema](postgres/init/01_create_star_schema.sql) uses one row per visit and links it to patient, arrival time, diagnosis, and department dimensions. Grafana uses these records for historical analysis and recent-visit monitoring. [Docker Compose](docker-compose.yml) manages the local services.
+
+## 4. Output results
+
+### Dashboard outputs
+
+| Dashboard | What it shows | Demo |
+| --- | --- | --- |
+| Executive Analytics | Visit counts, peak arrival hours, waiting and treatment times, length of stay, and admission rates. | [Grafana snapshot](https://snapshots.raintank.io/dashboard/snapshot/rfSAEPA7hpssnqcopbWFBg2XxAQSSllM) |
+| ER Live Operations & Streaming Monitor | Recent visits, arrival trends, visit volumes by department, and an ESI 1 case feed for the highest triage urgency. | [Grafana snapshot](https://snapshots.raintank.io/dashboard/snapshot/2owIUGgHwawuMqWe4PTh7VHSw6Wqzf8M) |
+
+### Historical sample results
+
+The [sample visit file](dataset/patients.csv) covers arrivals from **1 January through 16 March 2025**. The results below were calculated from those records.
+
+| Measure | Result |
+| --- | ---: |
+| Unique ER visits | 15,000 |
+| Average wait from arrival to treatment start | 43.7 minutes |
+| Average treatment duration | 176.9 minutes |
+| Average length of stay | 220.6 minutes |
+| Busiest arrival hour | 12:00–12:59, with 992 visits |
+| Hospital or ICU admissions | 5,384 visits (35.9%) |
+
+### Pipeline verification
+
+The **6 December 2026** Airflow run extracted **15,000 visit records** and completed the transformation and warehouse-load stages. The Gold task recorded **zero new visit inserts** on that run.
+
+The dashboard links point to saved Grafana snapshots. On a fresh deployment, the streaming writer and several dashboard queries still need to be aligned with the packaged warehouse column names before an end-to-end streaming test.
+
+<details>
+<summary>Warehouse data dictionary and repository structure</summary>
+
+### Warehouse data dictionary
+
+The warehouse uses a star schema with four dimensions, a visit fact table, and a linked vitals fact table. Each row in `fact_er_visit` represents one emergency room visit.
+
+#### Dimension tables
+
+##### 1. `dim_patient`
 
 Stores patient demographic and insurance information.
 
@@ -22,7 +78,7 @@ Stores patient demographic and insurance information.
 | `insurance` | VARCHAR(100) | Patient's insurance provider or coverage type. | Private Insurance |
 | `created_at` | TIMESTAMP | Record creation timestamp; defaults to the current timestamp. | 2026-11-28 10:30:00 |
 
-### 2. `dim_time`
+##### 2. `dim_time`
 
 Stores date and time attributes for temporal analysis of ER visits.
 
@@ -39,7 +95,7 @@ Stores date and time attributes for temporal analysis of ER visits.
 | `day_of_week` | VARCHAR(15) | Name of the weekday. | Saturday |
 | `is_weekend` | BOOLEAN | Indicates whether the date falls on a weekend, according to the project's calendar. | TRUE |
 
-### 3. `dim_diagnosis`
+##### 3. `dim_diagnosis`
 
 Stores medical diagnosis codes, names, and categories.
 
@@ -51,19 +107,20 @@ Stores medical diagnosis codes, names, and categories.
 | `diagnosis_name` | VARCHAR(255) | Name of the medical diagnosis. | Asthma |
 | `category` | VARCHAR(100) | Medical classification of the diagnosis. | Respiratory Diseases |
 
-### 4. `dim_department`
+##### 4. `dim_department`
 
 Stores information about medical departments associated with ER visits.
 
 | Column | Data Type | Hint | Example |
 |---|---|---|---|
 | `department_key` | SERIAL | Auto-generated surrogate primary key. | 1 |
+| `department_id` | INT | Unique operational department identifier. | 10 |
 | `department_name` | VARCHAR(100) | Unique department name. | Cardiology |
 | `department_type` | VARCHAR(50) | Department classification or service type. | Specialty |
 
-## Fact Table
+#### Fact tables
 
-### 5. `fact_er_visit`
+##### 5. `fact_er_visit`
 
 Stores ER visits, operational metrics, and visit outcomes.
 
@@ -83,24 +140,27 @@ Stores ER visits, operational metrics, and visit outcomes.
 | `total_los_minutes` | INT | Total length of stay from arrival to ER departure, in minutes. | 120 |
 | `disposition` | VARCHAR(50) | Final outcome of the ER visit. | Discharged |
 | `satisfaction_score` | DECIMAL(3,1) | Patient satisfaction rating, ranging from 1 to 5. | 4.5 |
+| `source_system` | VARCHAR(20) | Ingestion source. The schema defaults to `batch`. | batch |
 
 **Constraints:**
 - `visit_key`: PRIMARY KEY.
 - `visit_id`: UNIQUE NOT NULL.
 
-**Loading Strategy:** UPSERT using `visit_id` to insert new visits
-or update existing visits, preventing duplicate records across
-batch and streaming pipelines.
+**Loading strategy.** The batch job appends visit IDs that are absent from the warehouse. The streaming job is designed to insert new visits and update existing visits by `visit_id`.
+
+##### 6. `fact_er_vitals`
+
+Stores a single set of recorded vital signs, door-to-triage time, and a generated critical-vitals flag. A unique `visit_id` links the record to `fact_er_visit`. See the [warehouse schema](postgres/init/01_create_star_schema.sql) for column definitions.
 
 > All example values are illustrative. Metric definitions, triage levels, satisfaction scales, and weekend rules should follow the project's agreed business rules.
 
-## Folder Structure
+### Repository structure
 
 ```text
 ./
-├── docker-compose.yml            # Orchestrates all 11 services
-├── Dockerfile.spark              # Spark 3.5.3 + Kafka JARs + PostgreSQL JDBC + /opt/venv
-├── Dockerfile.airflow            # Airflow 2.10.4 + OpenJDK 17 + Spark/Kafka/Postgres providers
+├── docker-compose.yml            # Runs the local service stack
+├── Dockerfile.spark              # Spark runtime, Kafka connector, and PostgreSQL JDBC
+├── Dockerfile.airflow            # Airflow runtime and pipeline providers
 ├── requirements.spark.txt        # Packages inside Spark's /opt/venv
 ├── requirements.airflow.txt      # Packages inside Airflow
 ├── requirements.txt              # Packages for local Windows .venv (IDE & CLI)
@@ -126,6 +186,8 @@ batch and streaming pipelines.
 │       └── datasources/
 │           └── postgres.yml      # Auto-provisions PostgreSQL datasource
 ├── d.generator/
-│   └── faker.py                  # Python data simulation script
+│   └── faker_backup.py           # Sample-data generator
 └── dataset/                      # Sample CSV datasets
 ```
+
+</details>
