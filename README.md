@@ -25,8 +25,7 @@ flowchart LR
 - **Simulated streaming.** A [Python producer](spark/streaming/er_kafka_producer.py) publishes simulated visits and vital signs to Kafka. The [streaming job](spark/streaming/er_streaming_to_dw.py) processes the events in micro-batches for warehouse ingestion.
 - **Decision support.** The [warehouse schema](postgres/init/01_create_star_schema.sql) uses one row per visit and links it to patient, arrival time, diagnosis, and department dimensions. Grafana uses these records for historical analysis and recent-visit monitoring. [Docker Compose](docker-compose.yml) manages the local services.
 
-![ER system architecture]
-(ER%20System%20Architecture.png)
+![ER system architecture](ER%20System%20Architecture.png)
 
 ## 4. Output results
 
